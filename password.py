@@ -7,6 +7,30 @@ import math
 import json
 
 
+# Common character substitutions
+SUBSTITUTIONS = {
+    "@": "a",
+    "4": "a",
+    "3": "e",
+    "1": "i",
+    "!": "i",
+    "0": "o",
+    "$": "s",
+    "5": "s",
+    "7": "t",
+    "8": "b"
+}
+
+
+# Normalize common password mutations
+def normalize_password(password):
+    normalized = ""
+
+    for char in password.lower():
+        normalized += SUBSTITUTIONS.get(char, char)
+
+    return normalized
+
 
 #Establishing the base calculating function for mostly random sets
 def calculate(tokenlength,attempts):
@@ -42,6 +66,7 @@ def calculate(tokenlength,attempts):
 #Take initial input
 print("Enter the password you wish to test.")
 password = input()
+normalized_password = normalize_password(password)
 print("Enter how many attempts you are expecting your password to be brute forced per second.")
 print("Rate limited interfaces can expect single digits, offline attacks can expect ~200 billion on the highest end gpus such as a 5090.")
 print("You can use 1 billion (1000000000) (10 digits, 9 zeroes) as a default.")
@@ -62,10 +87,30 @@ wordrank = {}
 for i, entry in enumerate(wordsfreq):
     wordrank[entry[0]] = i + 1
 
+# Prioritize longer dictionary words
+wordsfreq_sorted = sorted(
+    wordsfreq,
+    key=lambda entry: len(entry[0]),
+    reverse=True
+)
+
+words_sorted = sorted(
+    words,
+    key=len,
+    reverse=True
+)
+
 #Before calculating, it's best to see if the given password matches a common one.
 #Brute force attacks will likely go straight for these before random probability and time becomes a factor.
 if password in lines:
-    print("Your password was found in the 100,000 most common passwords. It would not be brute forced, it would be directly attempted immediately.")
+    print("Your password was found in the 100,000 most common passwords.")
+    print("It would likely be guessed very quickly.")
+    sys.exit()
+
+elif normalized_password in lines:
+    print("Your password is a mutation of a common password.")
+    print("Base password:", normalized_password)
+    print("Common substitutions do not significantly improve password strength.")
     sys.exit()
     
 
@@ -77,7 +122,7 @@ justnumbers = password.isdigit()
 hassymbols  = password.isalnum()
 wordcount = 0
 wordlist = []
-newpassword = password
+newpassword = normalized_password
 #The following variable is the compression of words into their frequency
 #such that something like "the" represents being a top ten token in a dictionary attack,
 #rather than something like 96^3 from its raw characters.
@@ -90,11 +135,11 @@ else:
     hassymbols = True
 
 if not justnumbers:
-    for word in wordsfreq:
+    for word in wordsfreq_sorted:
         #I and A can be treated as false positives, since even truly random letters would trigger this dictionary detection.
         #Hence, we try to only count entries that are at least above a single letter. It's possible that some words like am appear in a truly random string.
         #But false detection should not affect their strength by a meaningful amount if they are already strong passwords.
-        if word[0] in newpassword and len(word[0]) > 1:
+        if word[0] in newpassword and len(word[0]) >= 4:
             wordcount+=1
             wordlist.append(word[0])
             wordfound = True
@@ -104,13 +149,13 @@ if not justnumbers:
     #Here we will replace entries that are not found in the frequency dictionary, but still found in the basic dictionary with 210k
     #Approximately half the list length +25k due to us having already scanned through the most common 25k words, as an estimate
     #We will only do this for words >2 characters, as elsewise their char by char brute force value is cheaper than this value.
-    for word in words:
-        if word in newpassword and len(word[0]) > 2:
-            wordcount+=1
+    for word in words_sorted:
+        if word in newpassword and len(word) >= 4:
+            wordcount += 1
             wordlist.append(word)
             wordfound = True
-            newpassword = newpassword.replace(word[0], "")
-            dictionaries+= 210000
+            newpassword = newpassword.replace(word, "")
+            dictionaries += 210000
         
 
 
