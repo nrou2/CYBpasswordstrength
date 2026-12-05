@@ -233,6 +233,23 @@ common_rank = {}
 for i, entry in enumerate(lines):
     common_rank.setdefault(entry, i + 1)
 
+with open("words_dictionary.json", "r") as file:
+    words = json.load(file)
+#But a dictionary alone doesn't tell the full story, a word like "the" doesn't have the same 1/370k chance as others
+#For this, we have a second dictionary, much smaller, 25k instead of 400k, but providing frequency data
+with open("wordfreq-en-25000-log.json", "r") as file:
+    wordsfreq = json.load(file)
+    
+wordrank = {}
+for i, entry in enumerate(wordsfreq):
+    wordrank[entry[0]] = i + 1
+
+# Prioritize longer dictionary words
+wordsfreq_sorted = sorted(
+    wordsfreq,
+    key=lambda entry: len(entry[0]),
+    reverse=True
+)
 
 words_sorted = sorted(
     words,
